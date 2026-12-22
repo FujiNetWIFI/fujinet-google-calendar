@@ -1,0 +1,36 @@
+; The other screens on canned data: splash, settings, the calendar picker,
+; the form and its ask, and back to the view.
+boot
+wait "Schedule" 60
+settle day 10
+key S
+settle settings 10
+shot settings
+text
+key D
+settle pick 10
+shot pick
+text
+key CAPS+6
+settle pick2 5
+shot pick2
+key SPACE+CAPS 0.3
+settle settings2 10
+key ENTER
+settle back 10
+key C
+settle form 10
+shot form
+text
+type "Lunch with Ann"
+key ENTER
+settle form2 5
+shot form2
+key CAPS+SPACE 0.3
+settle ask 5
+shot ask
+text
+key N
+settle view 10
+shot view
+pass

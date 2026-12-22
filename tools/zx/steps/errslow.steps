@@ -1,0 +1,9 @@
+; The offline error screen, part by part: all of it within a poll of the title.
+boot
+wait "Fetching your calendar" 60
+wait "Calendar error" 120
+wait "Authorize" 30
+wait "open code" 30
+wait "carry on" 30
+text
+pass

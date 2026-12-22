@@ -1,0 +1,43 @@
+; Every Google colour as a chip: the canned day's six events given
+; colours 0-5, then 6-11 (11: none of its own), each row repainted by
+; walking the selection down and back.
+boot
+wait "Schedule" 60
+settle day 10
+pokeb _gc_index+45 00
+pokeb _gc_index+98 01
+pokeb _gc_index+151 02
+pokeb _gc_index+204 03
+pokeb _gc_index+257 04
+pokeb _gc_index+310 05
+key 6
+key 6
+key 6
+key 6
+key 6
+key 7
+key 7
+key 7
+key 7
+key 7
+settle c0 5
+shot colours0
+pokeb _gc_index+45 06
+pokeb _gc_index+98 07
+pokeb _gc_index+151 08
+pokeb _gc_index+204 09
+pokeb _gc_index+257 0A
+pokeb _gc_index+310 0B
+key 6
+key 6
+key 6
+key 6
+key 6
+key 7
+key 7
+key 7
+key 7
+key 7
+settle c1 5
+shot colours1
+pass

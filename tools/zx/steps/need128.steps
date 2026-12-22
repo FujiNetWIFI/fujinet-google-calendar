@@ -1,0 +1,5 @@
+boot
+wait "a 128K Spectrum" 60
+shot need128
+text
+pass

@@ -1,0 +1,9 @@
+; The reminder's chime on the AY: three rising notes on channel A, then quiet.
+boot
+wait "Schedule" 60
+settle day 10
+pokeb _clk_mi 34
+pokeb _clk_h 0F
+aywatch 90
+text
+pass

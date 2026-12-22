@@ -6,6 +6,7 @@ PLATFORMS += coco
 PLATFORMS += msdos
 PLATFORMS += nes
 PLATFORMS += h89-cpm
+PLATFORMS += zxspectrum
 
 # This list is the backends that exist in src/, not the platforms mekkogx can
 # target. SRC_DIRS globs src/%PLATFORM% with $(wildcard), so a platform with no
@@ -558,6 +559,125 @@ endif
 # load. The map is written beside the program.
 h89-cpm/executable-post::
 	python3 tools/h89/budget.py r2r/h89-cpm/gcal.map --stack $(H89_STACK) --trim $(wildcard r2r/h89-cpm/gcal.com r2r/h89-cpm/GCAL.COM)
+
+# The ZX Spectrum 128 (128, +2, +2A, +3) with the FujiNet card runs a tape:
+# a BASIC loader, the program at 6000h, and four more blocks the crt's
+# loader reads into RAM pages. The program is half again the size of a 48K
+# Spectrum's free RAM, so it is banked, the NES port's way:
+#
+#   6000h-BFFFh   always there: the crt, fujinet-lib, the shared half of
+#                 the core (dates, colours), the screen and keyboard, and
+#                 every variable; the stack under C000h
+#   C000h-FFFFh   one of four RAM pages at a time, each module's code in
+#                 its page's CODE_<n> section:
+#
+#     page 0  VIEWS  the four views and the event detail
+#     page 1  MAIN   main.c's loop, the clock, the alarm, settings, the
+#                    other screens
+#     page 3  NET    fetch, parse, wrapping, the draft channel
+#     page 4  FORM   the compose / edit form
+#
+# Only code (and the backend's own strings) moves; data stays in the fixed
+# part where every page can read it. A banked module's entry points are
+# compiled as bk_<name> and src/zxspectrum/tramp.asm defines the real names
+# as doors that page the module in -- so the portable core never knows.
+# After the link tools/zx/xbank.py fails the build on any reference into a
+# page that doesn't come through a door, and tools/zx/budget.py on a page
+# or the fixed part that has outgrown its room.
+#
+# A 48K Spectrum loads it too and is told it needs a 128K (plat.c).
+#
+# fujinet-lib's zxspectrum target is on its main branch and in no release
+# yet. `make zx-fnlib` copies FNLIB_ZX_REV of a fujinet-lib checkout into
+# _cache/, where defoogi can see it, and the platform pass builds it there
+# with the z88dk that links the program (zcc is only in the container):
+#
+#   make zx-fnlib
+#   defoogi make zxspectrum
+FNLIB_ZX ?= $(HOME)/Workspace/fujinet-lib
+FNLIB_ZX_REV ?= 8dd5d3c
+FNLIB_ZX_SRC = _cache/fujinet-lib-zx
+
+ifeq ($(PLATFORM),zxspectrum)
+  FUJINET_LIB := __UNDEFINED__
+  FNLIB_ZX_LIB = $(FNLIB_ZX_SRC)/r2r/zxspectrum/fujinet.zxspectrum.lib
+  EXTRA_INCLUDE += $(FNLIB_ZX_SRC)/include
+  LIBS += -L$(FNLIB_ZX_SRC)/r2r/zxspectrum -lfujinet.zxspectrum.lib
+  EXECUTABLE_EXTRA_DEPS += $(FNLIB_ZX_LIB)
+
+$(patsubst %.c,build/$(PRODUCT)/zxspectrum/%.o,$(wildcard src/*.c src/zxspectrum/*.c)): | $(FNLIB_ZX_LIB)
+
+$(FNLIB_ZX_LIB):
+	@[ -d $(FNLIB_ZX_SRC)/bus/zxspectrum ] || { echo "No $(FNLIB_ZX_SRC): run 'make zx-fnlib' on the host first" >&2; exit 1; }
+	MAKEFLAGS= $(MAKE) -C $(FNLIB_ZX_SRC) zxspectrum/r2r
+endif
+
+# The screen: rows 0-2 the header, 3 the column heads, 4-20 seventeen rows of
+# list, 21 the status, 22-23 the key hints. Descriptions wrap at 62 of the
+# 64 columns, reflowed (the adapter wraps at 38 or 80). The form and the
+# calendar list ride the detail buffer, as on the Adam and the H89.
+CFLAGS_EXTRA_ZXSPECTRUM  = -O3 -DLIST_ROWS=17 -DDET_WIN=17 -DPICK_ROWS=14
+CFLAGS_EXTRA_ZXSPECTRUM += -DDET_COLS=62 -DDET_ROWS=32 -DDET_REFLOW -DDET_LINE_CAP=256
+CFLAGS_EXTRA_ZXSPECTRUM += -DFRM_LOC_MAX=48 -DFRM_DESC_MAX=160
+CFLAGS_EXTRA_ZXSPECTRUM += -DGC_FORM_OVERLAY -DGC_CALS_OVERLAY
+
+# tools/zx-shot.sh appends -DGC_FAKE_DATA through here.
+CFLAGS_EXTRA_ZXSPECTRUM += $(ZX_SHOT_FLAGS)
+
+# No stdio or files: the program draws and reads the keyboard itself, so
+# the console the crt links regardless is pointed at a RET (blit.asm). The
+# crt clears BSS as it starts, so the tape leaves it out (CRT_TRIM_BSS).
+# -m leaves the map beside the tape for budget.py and the rig.
+LDFLAGS_EXTRA_ZXSPECTRUM  = -m -pragma-define:CRT_ORG_CODE=0x6000
+LDFLAGS_EXTRA_ZXSPECTRUM += -pragma-define:REGISTER_SP=0xC000
+LDFLAGS_EXTRA_ZXSPECTRUM += -pragma-define:CRT_TRIM_BSS=1
+LDFLAGS_EXTRA_ZXSPECTRUM += -pragma-define:CRT_ENABLE_STDIO=0
+LDFLAGS_EXTRA_ZXSPECTRUM += -pragma-redirect:fputc_cons=no_console
+LDFLAGS_EXTRA_ZXSPECTRUM += -pragma-define:CLIB_FOPEN_MAX=0
+LDFLAGS_EXTRA_ZXSPECTRUM += -pragma-define:CLIB_OPEN_MAX=0
+
+# The pages (see above), and the entry points each one's doors stand for.
+ZXOBJ = build/$(PRODUCT)/zxspectrum/src
+ZX_BANK_VIEWS = $(ZXOBJ)/zxspectrum/views.o
+ZX_BANK_MAIN  = $(ZXOBJ)/main.o $(ZXOBJ)/alarm.o $(ZXOBJ)/settings.o $(ZXOBJ)/clock.o \
+                $(ZXOBJ)/zxspectrum/ui.o
+ZX_BANK_NET   = $(ZXOBJ)/net.o $(ZXOBJ)/index.o $(ZXOBJ)/detail.o $(ZXOBJ)/lines.o $(ZXOBJ)/agenda.o \
+                $(ZXOBJ)/wrap.o
+ZX_BANK_FORM  = $(ZXOBJ)/compose.o $(ZXOBJ)/form.o $(ZXOBJ)/zxspectrum/formui.o
+
+$(ZX_BANK_VIEWS): CFLAGS += --codeseg=CODE_0 --constseg=RODATA_0
+$(ZX_BANK_MAIN):  CFLAGS += --codeseg=CODE_1
+$(ZXOBJ)/zxspectrum/ui.o: CFLAGS += --constseg=RODATA_1
+$(ZX_BANK_NET):   CFLAGS += --codeseg=CODE_3
+$(ZX_BANK_FORM):  CFLAGS += --codeseg=CODE_4
+$(ZXOBJ)/zxspectrum/formui.o: CFLAGS += --constseg=RODATA_4
+
+$(ZXOBJ)/main.o: CFLAGS += -Dmain=bk_main
+$(ZXOBJ)/zxspectrum/ui.o: CFLAGS += -Dui_busy=bk_ui_busy -Dui_error=bk_ui_error \
+  -Dui_notfound=bk_ui_notfound -Dui_hints=bk_ui_hints -Dui_alarm=bk_ui_alarm
+$(ZXOBJ)/zxspectrum/views.o: CFLAGS += -Dui_view=bk_ui_view -Dui_view_sel=bk_ui_view_sel \
+  -Dui_detail=bk_ui_detail
+$(ZXOBJ)/net.o: CFLAGS += -Dgc_fetch_index=bk_gc_fetch_index -Dgc_fetch_detail=bk_gc_fetch_detail \
+  -Dgc_fetch_cals=bk_gc_fetch_cals -Dgc_save_begin=bk_gc_save_begin \
+  -Dgc_save_end=bk_gc_save_end -Dform_put=bk_form_put
+$(ZXOBJ)/compose.o: CFLAGS += -Dcompose_new=bk_compose_new -Dcompose_edit=bk_compose_edit
+$(ZXOBJ)/clock.o: CFLAGS += -Dclk_is_today=bk_clk_is_today
+$(ZXOBJ)/wrap.o: CFLAGS += -Dwrap_text=bk_wrap_text
+$(ZXOBJ)/zxspectrum/formui.o: CFLAGS += -Dui_caps=bk_ui_caps
+
+# No reference into a page but through a door, and every page and the
+# fixed part inside their room.
+zxspectrum/executable-post::
+	python3 tools/zx/xbank.py $(ZXOBJ)
+	python3 tools/zx/budget.py r2r/zxspectrum/gcal.map
+
+# The ZX Spectrum's fujinet-lib, copied where defoogi can see it (see above).
+.PHONY: zx-fnlib
+zx-fnlib:
+	rm -rf $(FNLIB_ZX_SRC)
+	mkdir -p $(FNLIB_ZX_SRC)
+	git -C $(FNLIB_ZX) archive $(FNLIB_ZX_REV) | tar -x -C $(FNLIB_ZX_SRC)
+	git -C $(FNLIB_ZX) rev-parse --short $(FNLIB_ZX_REV) > $(FNLIB_ZX_SRC)/VERSION
 
 # HIRESTXT_LIB can be
 # - a version number such as 0.5.0.2

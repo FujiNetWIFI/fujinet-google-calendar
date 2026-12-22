@@ -1,0 +1,39 @@
+; The four views and the detail on canned data (GC_FAKE_DATA).
+boot
+wait "Calendar" 60
+settle day 10
+shot day
+text
+key W
+settle week 10
+shot week
+text
+key M
+settle month 10
+shot month
+text
+key A
+settle agenda 10
+shot agenda
+text
+key D
+settle day2 10
+key ENTER
+settle detail 10
+shot detail
+text
+key CAPS+SPACE 0.3
+settle back 10
+key A
+settle agenda2 10
+key 6
+settle agenda3 5
+key 6
+settle agenda4 5
+key ENTER
+settle detail_ag 10
+shot detail_ag
+text
+; the event's own date, not the anchor's (28 August)
+wait "Saturday, 29 August" 1
+pass

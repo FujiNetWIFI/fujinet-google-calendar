@@ -1,0 +1,12 @@
+; The real program with no network: the splash, the busy screens, and the
+; error the fetch ends in.
+boot
+wait "Looking for the FujiNet||Reading the clock||Fetching" 60
+shot splash
+wait "Fetching your calendar" 60
+shot busy
+wait "Calendar error||FujiNet clock failed" 120
+settle error 10
+shot error
+text
+pass

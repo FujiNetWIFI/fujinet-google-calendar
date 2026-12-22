@@ -8,7 +8,7 @@ Three implementations live here:
 - `intv/` — the original, in IntyBASIC for the Intellivision.
 - `src/` — a C port. The portable core is in `src/`, the machine-specific half
   in `src/<platform>/`. Atari 8-bit, Apple II, CoCo, Coleco Adam, MS-DOS,
-  NES and Heathkit H89 backends exist so far.
+  NES, Heathkit H89 and ZX Spectrum backends exist so far.
 - `astrocade/` — a standalone Z80 assembly (zmac) client for the Bally
   Astrocade, whose 4 KB of RAM (all screen RAM) and single 8 KB cartridge
   rule out the C core. See its own `README.md`; it fits a reduced feature set
@@ -31,6 +31,8 @@ make nes-fnlib              # (once, on the host) the NES fujinet-lib, see below
 defoogi make nes            # -> r2r/nes/gcal.nes, an MMC3 cartridge image
 make h89-fnlib              # (once, on the host) the H89 fujinet-lib, see below
 defoogi make h89-cpm        # -> r2r/h89-cpm/gcal.com and gcal.h8d (CP/M)
+make zx-fnlib               # (once, on the host) the ZX Spectrum fujinet-lib
+defoogi make zxspectrum     # -> r2r/zxspectrum/gcal.tap, for a 128K Spectrum
 make -C tests               # host-native tests of the portable core
 ```
 
@@ -66,6 +68,18 @@ The H89 target is CP/M (`h89-cpm`): `gcal.h8d` is a 100K H17 data disk in
 Heath CP/M's format holding `GCAL.COM`. Boot CP/M, put the disk in a second
 drive, and `B:GCAL` -- or mount it on the FujiNet and run it through FNDISK.
 It needs a 62K CP/M or larger, which is also what FNDISK needs.
+
+The ZX Spectrum target (`zxspectrum`) is a tape, `gcal.tap`: a BASIC loader,
+the program and four blocks of banked code. It needs a 128, +2, +2A or +3 with
+the FujiNet card in the expansion slot; a 48K loads it and is told it needs a
+128K. The card's own firmware boots only 16K cartridges for now, so load the
+tape however the Spectrum loads tapes (a real one, a DivMMC, ...). In
+[FujiNet Go ZX Spectrum](https://github.com/FujiNetWIFI/fujinet-go-spectrum-desktop),
+mount `gcal.tap` in CONFIG's slot 1 and boot it: the desktop loads tapes from
+there itself. fujinet-lib's zxspectrum target is on its main branch and in no
+release yet, so `make zx-fnlib` (on the host) puts a `git archive` of
+`FNLIB_ZX_REV` from `FNLIB_ZX` (by default `~/Workspace/fujinet-lib`) in
+`_cache/`, where defoogi can see it, and the build compiles it there.
 
 `adam_cpm` is deliberately not in `PLATFORMS`. `PLATFORM_COMBOS` expands it to
 `src/adam/` as well, so listing it would compile this backend's EOS and
@@ -115,6 +129,17 @@ is today; the three colour keys are the three things done to events -- `BLUE`
 new, `RED` edit, `GRAY` fetch again; and the keypad, which the program puts in
 shifted mode, is the arrows, with its `9` and `3` as left and right -- which
 page the event detail. In the form `BLUE` saves without asking. The digits and letters above work too.
+
+The ZX Spectrum takes Google Calendar's own shortcuts as well as the digits:
+`D` `W` `M` `A` the views, `T` today, `C` (or `N`) a new event, `E` edit, `R`
+refresh. The arrows are `CAPS SHIFT` with `5`-`8`, and outside the form `5`-`8`
+alone work too. `ENTER` opens; `S`, `BREAK` (`CAPS SHIFT`+`SPACE`) and `EDIT`
+(`CAPS SHIFT`+`1`) are settings and back; `Q` resets the card into CONFIG. A
+Kempston joystick moves, and its fire button opens. In the form, `SYMBOL SHIFT`
+types the symbols printed in red on the keys, `DELETE` (`CAPS SHIFT`+`0`)
+erases, `CAPS SHIFT`+`2` is caps lock, `BREAK` leaves, and
+`SYMBOL SHIFT`+`ENTER` saves at once. The arrows and `DELETE` repeat when
+held, and the last two rows name the keys on every screen.
 
 On the Atari and the Apple the header carries a tab strip showing which digit
 selects which view, which is what keeps the footer to a single row. Sixteen rows
@@ -922,6 +947,62 @@ too) and builds, but does not fit: HDOS loads programs at 2A80H rather than
 64K there. It stays out of `PLATFORMS` until something gives -- overlays, or
 the editor as a second program the way the CoCo 3 does it.
 
+## ZX Spectrum implementation notes
+
+A tape for the 128K Spectrums (128, +2, +2A, +3) and the FujiNet card: z88dk's
+`+zx` target with sccz80, on fujinet-lib's zxspectrum target, which pages the
+card's mailbox in over 2000h-2FFFh for each call. The Gmail client's ZX backend
+is the base: the blitter, the keyboard and Kempston reader, the quit to CONFIG
+and the test rig.
+
+**Banked, the NES port's way.** The program is bigger than a 48K Spectrum's
+free RAM, so it is a fixed part from 6000h to the stack at C000h and four 16K
+RAM pages that take turns at C000h:
+
+| page | | |
+|---|---|---|
+| 0 | VIEWS | the four views and the event detail |
+| 1 | MAIN | `main.c`'s loop, the clock, the alarm, settings, the other screens |
+| 3 | NET | fetch, parse, wrapping, the draft channel |
+| 4 | FORM | the compose / edit form |
+
+Only code moves; every variable stays in the fixed part, where any page can
+read it. A banked module's entry points are compiled as `bk_<name>`, and
+`tramp.asm` defines the real names as doors that page the module in
+(`bank.asm`'s `far_call`), so the portable core never knows. z88dk's crt reads
+each page's block off the tape into its page. After the link
+`tools/zx/xbank.py` fails the build on any reference into a page that does not
+come through a door, and `tools/zx/budget.py` on a page or the fixed part that
+has outgrown its room. `main()` is in `plat.c`, in the fixed part, so a 48K is
+turned away before anything jumps to C000h.
+
+**Two text sizes on one colour grid.** 32 columns are the ROM's font, plain or
+bold: titles, dates, headings. `font.c` copies it to RAM from 3D00h, where only
+the 48 BASIC ROM has it; a tape started from 128 BASIC can find another ROM
+paged in, so the copy pages through the ROM's `BANKM` and `BANK678` when it
+must. 64 columns are z88dk's 4x8 font (`font64.asm`, made by
+`tools/zx/mkfont64.py`), two glyphs a cell: times, event titles, descriptions,
+fields and key hints. Colour still changes only cell by cell, so a 64-column
+run starts on an even column and covers whole cells.
+
+**The look is Google Calendar's light theme:** a white page, Day / Week /
+Month / Schedule tabs, today's date on blue, the selection in cyan and the
+"now" line in red. Week is Google's hour grid, each event a block of its colour
+as tall as its hours; Month is day boxes, each with a bar of colour as long as
+the day is busy. Google's eleven event colours map to eleven of the Spectrum's
+fifteen (the table is in `chrome.c`). An event with no colour of its own is in
+its calendar's, which the client cannot ask for, so it gets Peacock, the colour
+Google gives a new calendar.
+
+**Time and sound.** The ROM's IM 1 interrupt stays on and counts `FRAMES`.
+While fujinet-lib has the card's window paged in, the card answers that
+interrupt and the count stands still, which `clock.c`'s resync makes up. The
+alarm chime is three rising notes on the AY.
+
+sccz80's pointer trap (see the H89) bit here too: `cell_line(row) + n` drew
+the week's "now" line in the wrong third of the screen. Assign the call's
+result first.
+
 ## Testing
 
 `make -C tests` builds the portable core natively, seven times, and runs about
@@ -1117,6 +1198,29 @@ the H19: seconds to see a screen, and the byte stream itself with `RAW=1`.
 It found the sccz80 pointer trap above, by drawing correctly where the
 emulator did not. The emulator is still the word on how it looks.
 
+`tools/zx-shot.sh` is the ZX Spectrum's, the Gmail client's rig. It builds the
+tape, runs it in FujiNet Go ZX Spectrum's own core (FUSE, the card's firmware
+and the in-process FujiNet, in real time) through `tools/zx/zxprobe.c` (built
+by `tools/zx/build.sh` from the desktop app's `build-tests` tree), and runs a
+script of steps from `tools/zx/steps/`: boot the tape from CONFIG, press keys,
+type, wait for text, check attributes, take pictures, time how fast a key
+answers. The probe reads 32- and 64-column text off the screen. Canned runs go
+in `unshare -rn`, offline.
+
+```sh
+tools/zx-shot.sh tools/zx/steps/views.steps           # canned data, every view
+MODEL=plus3 tools/zx-shot.sh tools/zx/steps/screens.steps
+MODEL=48k tools/zx-shot.sh tools/zx/steps/need128.steps
+REAL=1 OFFLINE=1 tools/zx-shot.sh tools/zx/steps/offline.steps
+REAL=1 GRANT=~/path/to/fnconfig.ini tools/zx-shot.sh tools/zx/steps/live.steps
+```
+
+`build/zxspectrum/run/NAME/probe.txt` is the log, with PASS or FAIL last, and
+the pictures are beside it. `GRANT` is a FujiNet's `fnconfig.ini` whose Google
+grant the run borrows. A live run needs the BoIP port the desktop app uses, so
+it cannot run while the app is open. `live.steps` only reads: it never creates
+or edits an event.
+
 ## Layout
 
 ```
@@ -1229,6 +1333,22 @@ src/h89/        Heathkit H89 backend (z88dk, CP/M; HDOS shares it)
   input.c       the H19's keys mapped, and the flush before each read
   timer.c       frame timing off the 2 ms tick
   sound.c       the H19's bell
+src/zxspectrum/ ZX Spectrum 128 backend (z88dk, the FujiNet card)
+  platform.h    geometry, the Google colours, styles, internal API
+  plat.c        start-up and the 48K check, frames, the border, quit to CONFIG
+  bank.asm      far_call, which pages a RAM page in at C000h
+  tramp.asm     the doors into the pages
+  blit.asm      32- and 64-column text, the console's RET
+  font.c        the ROM's font, copied to RAM
+  font64.asm    the 64-column font (tools/zx/mkfont64.py)
+  screen.c      fields, alignment, colour blocks, rules, tall text
+  chrome.c      header, tabs, clock, status, hints; the event colours
+  art.c, art.h  Google Calendar's mark at two sizes
+  views.c       the four views and the event detail (page 0)
+  ui.c          splash, busy, errors, settings, picker, alarm banner (page 1)
+  formui.c      the compose / edit form (page 4)
+  input.c       the keyboard and a Kempston joystick
+  sound.c       the chime, on the AY
 tests/          host-native tests, built at all seven screen shapes
 tools/          headless capture and decode, per platform
   nes-shot.sh   the NES in MAME: timed pad and keyboard presses, the screen
@@ -1239,6 +1359,10 @@ tools/          headless capture and decode, per platform
                 screen as text and a PNG
   h89/          the memory budget and .COM trim, the host build with its H19
                 model, and the reverse-video reader for captures
+  zx-shot.sh    the ZX Spectrum in FujiNet Go ZX Spectrum's core: steps,
+                screen text, attributes and pictures
+  zx/           the probe and its build, the steps, the bank and memory
+                checkers, the 64-column font maker
 mekkogx/        the cross-platform build template
 ```
 

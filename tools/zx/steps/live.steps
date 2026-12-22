@@ -1,0 +1,73 @@
+; Live, read-only: the real GCAL adapter on the user's grant. Views, a
+; detail, a refresh, the calendar picker (its list is fetched) and settings,
+; left without saving. Never C, N or E: nothing is written to Google.
+; A view switch may fetch, and the busy screen stands still for seconds, so
+; each step waits for the new screen's own hint text, not for a settle.
+boot
+wait "Fetching your calendar" 90
+wait "refresh||Calendar error||clock failed" 300
+settle first 5
+shot day
+text
+wait "select" 1
+key W
+wait "prev/next week" 120
+settle week 5
+shot week
+text
+keytime weekday 7
+settle w1 5
+key M
+wait "move" 120
+settle month 5
+shot month
+text
+keytime monthmove 8
+settle m1 5
+key A
+wait "From " 120
+settle agenda 5
+shot agenda
+text
+keytime agdown 6
+settle a1 5
+shot agenda_sel
+key ENTER
+wait "scroll" 120
+settle detail 5
+shot detail
+text
+keytime detdown 6
+settle det1 5
+shot detail2
+key CAPS+SPACE 0.3
+wait "From " 60
+settle back 5
+key R
+wait "Fetching" 30
+wait "From " 300
+settle refreshed 5
+shot refreshed
+text
+key S
+wait "alarm lead" 30
+settle settings 5
+shot settings
+text
+key D
+wait "choose" 120
+settle pick 5
+shot pick
+text
+key CAPS+SPACE 0.3
+wait "alarm lead" 60
+settle settings2 5
+key Q
+wait "From " 60
+settle view 5
+key D
+wait "select" 120
+settle today 5
+shot day2
+text
+pass

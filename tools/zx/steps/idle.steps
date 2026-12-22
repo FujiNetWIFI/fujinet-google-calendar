@@ -1,0 +1,14 @@
+; Live, hands off: does the view stay put with no key down?
+boot
+wait "refresh||Calendar error||clock failed" 300
+settle first 5
+text
+joywatch 20
+text
+key M
+wait "move" 120
+settle month 5
+text
+joywatch 20
+text
+pass

@@ -1,0 +1,16 @@
+; The reminder: the clock moved to 15:52, eight minutes before the canned
+; 16:00 event, inside the default ten-minute lead.
+boot
+wait "Schedule" 60
+settle day 10
+pokeb _clk_mi 34
+pokeb _clk_h 0F
+wait "Reminder" 90
+shot alarm1
+sleep 0.4
+shot alarm2
+text
+key ENTER
+settle gone 10
+shot dismissed
+pass

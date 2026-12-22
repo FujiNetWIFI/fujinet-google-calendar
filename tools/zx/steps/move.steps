@@ -1,0 +1,38 @@
+; Moving about on canned data: the selection in DAY and SCHEDULE (the
+; two-row repaint), WEEK's day, MONTH's cursor, the detail's scroll.
+boot
+wait "Schedule" 60
+settle day 10
+keytime daydown 6
+settle d1 5
+key 6
+settle d2 5
+shot day_sel
+row 6 ">11:30-12:15  Weekly review" 2
+key A
+settle agenda 10
+keytime agdown 6
+settle a1 5
+shot agenda_sel
+key W
+settle week 10
+keytime weekday 7
+settle w1 5
+shot week_sel
+key M
+settle month 10
+keytime monthmove 8
+settle m1 5
+key 6
+settle m2 5
+shot month_sel
+key D
+settle day 10
+key ENTER
+settle detail 10
+key 6
+settle det2 5
+shot detail_scroll
+key ENTER
+settle back 10
+pass
