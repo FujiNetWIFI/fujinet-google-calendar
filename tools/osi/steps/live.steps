@@ -1,0 +1,38 @@
+; Read-only against the real Google Calendar (LIVE=1, a FujiNet with the
+; Google grant and a POSIX timezone): the four views, an event's detail,
+; settings and the calendar picker. Never N or E: nothing is written.
+wait "Looking for" 30
+wait "event" 120
+sleep 2
+dump
+shot @/live-day.ppm
+type 2
+sleep 10
+dump
+shot @/live-week.ppm
+type 3
+sleep 10
+dump
+shot @/live-month.ppm
+type 4
+sleep 10
+dump
+shot @/live-agenda.ppm
+type \r
+sleep 8
+dump
+shot @/live-detail.ppm
+key ESC 0.3
+sleep 4
+key ESC 0.3
+wait "minutes before" 30
+type 1
+wait "Calendars" 60
+sleep 2
+dump
+shot @/live-picker.ppm
+key ESC 0.3
+wait "minutes before" 30
+key ESC 0.3
+sleep 10
+dump

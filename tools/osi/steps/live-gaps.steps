@@ -1,0 +1,29 @@
+; LIVE (read-only): the longest time without a keyboard look (poll_gap,
+; GC_SHOT builds) over real fetches: the day stepped on and back, then the
+; schedule (the longest listing), and quick double taps through them.
+wait "Looking for" 30
+wait "event" 120
+sleep 2
+poke @_poll_gap@ 00
+poke @_poll_gap+1@ 00
+type ..
+sleep 10
+peek @_poll_gap@ 2
+peek @_key_count@ 1
+dump
+poke @_poll_gap@ 00
+poke @_poll_gap+1@ 00
+type ,,
+sleep 10
+peek @_poll_gap@ 2
+dump
+type 4
+sleep 12
+poke @_poll_gap@ 00
+poke @_poll_gap+1@ 00
+type R
+sleep 12
+peek @_poll_gap@ 2
+peek @_ovl_ms@ 2
+peek @_bus_ms@ 2
+dump

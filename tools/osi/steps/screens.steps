@@ -1,0 +1,70 @@
+; Every screen on the canned calendar (GC_FAKE_DATA), a shot of each:
+; the day, its detail, the four views, settings, the calendar picker, the
+; new-event form and an edit.
+wait "events" 60
+sleep 1
+shot @/01-day.ppm
+type D
+sleep 1
+shot @/02-day-sel.ppm
+type \r
+wait "/" 20
+sleep 2
+dump
+shot @/03-detail.ppm
+key ESC 0.3
+wait "events" 20
+type 2
+wait "event" 20
+sleep 2
+shot @/04-week.ppm
+type D
+sleep 1
+shot @/05-week-sel.ppm
+type 3
+wait "events" 20
+sleep 2
+shot @/06-month.ppm
+type .
+sleep 1
+shot @/07-month-sel.ppm
+type 4
+wait "events" 20
+sleep 2
+shot @/08-agenda.ppm
+key ESC 0.3
+wait "minutes before" 20
+sleep 1
+dump
+shot @/09-settings.ppm
+type 1
+wait "Calendars" 20
+sleep 1
+dump
+shot @/10-picker.ppm
+key ESC 0.3
+wait "minutes before" 20
+key ESC 0.3
+wait "events" 20
+type N
+wait "New event" 20
+sleep 1
+type Lunch with Al
+sleep 1
+dump
+shot @/11-form.ppm
+key ESC 0.3
+wait "Save it" 10
+sleep 1
+shot @/12-form-ask.ppm
+type N
+wait "events" 20
+type 1
+wait "events" 20
+type E
+wait "Edit event" 20
+sleep 1
+dump
+shot @/13-edit.ppm
+key ESC 0.3
+wait "events" 20

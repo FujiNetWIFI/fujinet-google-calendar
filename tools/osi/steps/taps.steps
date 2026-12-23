@@ -1,0 +1,39 @@
+; Lost taps: quick double taps of one key while the program fetches and
+; redraws (each tap is the rig's: down three frames, released once read,
+; up three), and the longest time without a keyboard look (plat.c's
+; poll_gap, GC_SHOT builds) around them.
+wait "6 events" 60
+sleep 2
+poke @_poll_gap@ 00
+poke @_poll_gap+1@ 00
+type ..
+wait "Sun 30 Aug 2026" 10
+type ,,
+wait "Fri 28 Aug 2026" 10
+type 22
+sleep 1
+type 33
+sleep 1
+type 44
+sleep 1
+type 11
+wait "6 events" 20
+type DDD
+sleep 1
+type UUU
+sleep 1
+type \r
+wait "Category" 20
+key ESC 0.2
+wait "6 events" 20
+peek @_poll_gap@ 2
+peek @_key_count@ 1
+type 3
+wait "events" 20
+sleep 1
+poke @_poll_gap@ 00
+poke @_poll_gap+1@ 00
+type ....
+wait "Tue 1 Sep" 20
+peek @_poll_gap@ 2
+must "September 2026"

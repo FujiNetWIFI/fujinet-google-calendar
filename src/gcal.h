@@ -19,6 +19,18 @@
 #include <stdint.h>
 #endif
 
+/*
+ * cc65's osic1p target rewrites three characters in every literal for the
+ * Challenger's character ROM: '|' to $7D, '}' to $7C, '~' to $7F. The wire is
+ * ASCII, so index.c's '~' (recurring) would never match. Keep them ASCII;
+ * src/osic1p/scr.c turns them into the ROM's glyphs when it draws.
+ */
+#ifdef __OSIC1P__
+#pragma charmap (0x7C, 0x7C)
+#pragma charmap (0x7D, 0x7D)
+#pragma charmap (0x7E, 0x7E)
+#endif
+
 /* ------------------------------------------------------------------ */
 /* Sizing                                                              */
 /* ------------------------------------------------------------------ */

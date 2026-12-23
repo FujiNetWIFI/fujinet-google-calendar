@@ -1,0 +1,56 @@
+; Moving about on the canned calendar (GC_FAKE_DATA): the day's selection
+; (checked by the detail it opens), the previous and next day and today,
+; the week's day and its drill-down, the month's cursor and a month
+; crossing (a fetch), and the schedule's cursor skipping the date rules.
+wait "6 events" 60
+sleep 1
+type DD
+sleep 1
+type \r
+wait "Repeats" 20
+must "Weekly review"
+key ESC 0.2
+wait "6 events" 20
+type U
+sleep 1
+type \r
+wait "All day" 20
+must "Company holiday"
+key ESC 0.2
+wait "6 events" 20
+type .
+wait "Sat 29 Aug 2026" 20
+type ,
+wait "Fri 28 Aug 2026" 20
+type ..
+wait "Sun 30 Aug 2026" 20
+type T
+wait "Fri 28 Aug 2026" 20
+; the week opens on today, a Friday; two up is Wednesday, and RETURN opens it
+type 2
+wait "Fri: 1 event" 30
+type UU
+wait "Wed: 1 event" 10
+type \r
+wait "Wed 26 Aug 2026" 30
+; the month's cursor: a day at a time, then a week down into September
+type 3
+wait "Wed 26 Aug: nothing" 30
+type .
+wait "Thu 27 Aug: nothing" 10
+type .
+wait "Fri 28 Aug: 2 events" 10
+type D
+wait "September 2026" 30
+type U
+wait "August 2026" 30
+; the schedule: down skips the date rule to the second event
+type 4
+wait "5 events" 30
+type D
+sleep 1
+type \r
+wait "Category: Peacock" 20
+must "Retrospective"
+key ESC 0.2
+wait "5 events" 20

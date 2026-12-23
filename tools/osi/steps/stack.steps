@@ -1,0 +1,37 @@
+; LIVE (read-only, GC_SHOT build): every screen's code path, then the C
+; stack read back (plat.c painted it $A5 at the start): tools/osi/stack.py
+; finds the deepest byte used.
+wait "Looking for" 30
+wait "event" 120
+sleep 2
+type 2
+sleep 8
+type 3
+sleep 8
+type 4
+sleep 10
+type \r
+sleep 8
+key ESC 0.3
+sleep 3
+key ESC 0.3
+wait "minutes before" 30
+type 1
+wait "Calendars" 60
+sleep 2
+key ESC 0.3
+wait "minutes before" 30
+key ESC 0.3
+sleep 8
+type N
+wait "New event" 30
+type x
+sleep 1
+key ESC 0.2
+wait "Save it?" 10
+type N
+sleep 8
+peek @_stack_floor@ 2
+peek 6700 256
+peek 6800 256
+peek 6900 256

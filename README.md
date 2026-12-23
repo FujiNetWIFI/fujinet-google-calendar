@@ -8,7 +8,7 @@ Three implementations live here:
 - `intv/` — the original, in IntyBASIC for the Intellivision.
 - `src/` — a C port. The portable core is in `src/`, the machine-specific half
   in `src/<platform>/`. Atari 8-bit, Apple II, CoCo, Coleco Adam, MS-DOS,
-  NES, Heathkit H89 and ZX Spectrum backends exist so far.
+  NES, Heathkit H89, ZX Spectrum and OSI Challenger 1P backends exist so far.
 - `astrocade/` — a standalone Z80 assembly (zmac) client for the Bally
   Astrocade, whose 4 KB of RAM (all screen RAM) and single 8 KB cartridge
   rule out the C core. See its own `README.md`; it fits a reduced feature set
@@ -33,6 +33,8 @@ make h89-fnlib              # (once, on the host) the H89 fujinet-lib, see below
 defoogi make h89-cpm        # -> r2r/h89-cpm/gcal.com and gcal.h8d (CP/M)
 make zx-fnlib               # (once, on the host) the ZX Spectrum fujinet-lib
 defoogi make zxspectrum     # -> r2r/zxspectrum/gcal.tap, for a 128K Spectrum
+make osi-fnlib              # (once, on the host) the Challenger 1P fujinet-lib
+defoogi make osic1p-dist    # -> r2r/osic1p/gcal.65d, both screen layouts
 make -C tests               # host-native tests of the portable core
 ```
 
@@ -80,6 +82,17 @@ there itself. fujinet-lib's zxspectrum target is on its main branch and in no
 release yet, so `make zx-fnlib` (on the host) puts a `git archive` of
 `FNLIB_ZX_REV` from `FNLIB_ZX` (by default `~/Workspace/fujinet-lib`) in
 `_cache/`, where defoogi can see it, and the build compiles it there.
+
+The Challenger 1P target is a `.65d` disk, `gcal.65d`, for a C1P (or
+Superboard II) with 8K of its own and the FujiNet card's 24K turned on. Mount it
+in CONFIG's drive A and boot it: its boot track loads the program for the
+screen CONFIG is set to, 24x24 or 48x12, in colour when CONFIG asks for it and
+a 630 board is there. `make osic1p` builds one layout's program alone
+(`OSI_LAYOUT=24` or `48`); `make osic1p-dist` builds both and the disk.
+fujinet-lib's osic1p target is on the fork's `osic1p-dev` branch and in no
+release, so `make osi-fnlib` puts a `git archive` of `FNLIB_OSI_REV` from
+`FNLIB_OSI` (by default `~/Workspace/fujinet-lib`) in `_cache/`, as for the
+ZX Spectrum.
 
 `adam_cpm` is deliberately not in `PLATFORMS`. `PLATFORM_COMBOS` expands it to
 `src/adam/` as well, so listing it would compile this backend's EOS and
@@ -140,6 +153,15 @@ types the symbols printed in red on the keys, `DELETE` (`CAPS SHIFT`+`0`)
 erases, `CAPS SHIFT`+`2` is caps lock, `BREAK` leaves, and
 `SYMBOL SHIFT`+`ENTER` saves at once. The arrows and `DELETE` repeat when
 held, and the last two rows name the keys on every screen.
+
+The Challenger 1P has no arrow keys, so it takes CONFIG's: `U` and `D` (or
+`LINE FEED`) are up and down, `,` and `.` (`<` `>`) the previous and next
+period; `1`-`4` the views, `T` or `0` today, `RETURN` opens, `N` (or `C`) a
+new event, `E` edit, `R` refresh, `ESC` settings and back, and `Q` sets the
+boot mode to CONFIG and restarts. A held key repeats. In the form, keys type
+(`SHIFT LOCK` up for lower case), `RETURN` or `LINE FEED` goes to the next
+field, `RUB OUT` erases, `ESC` leaves; the cursor is always at a field's end.
+Settings lists every key.
 
 On the Atari and the Apple the header carries a tab strip showing which digit
 selects which view, which is what keeps the footer to a single row. Sixteen rows
@@ -1003,9 +1025,80 @@ sccz80's pointer trap (see the H89) bit here too: `cell_line(row) + n` drew
 the week's "now" line in the wrong third of the screen. Assign the call's
 result first.
 
+## OSI Challenger 1P implementation notes
+
+A disk for the Challenger 1P (and the Superboard II) with the FujiNet card:
+cc65's `osic1p` target, fujinet-lib's osic1p bus over the card's pipe at
+`$C200`, 0.98 MHz. The platform layer is the Weather client's C1P port's:
+the card's millisecond `TICK` for a clock (nothing on a C1P interrupts),
+CONFIG's screen and colour from the card's `INFO`, a key scan inside every
+wait, and its own `fujibus.c`, whose frame sum is `fujisum.s` in 6502 (the
+lib's C sum costs 0.3 ms a byte).
+
+**Three overlays, read off the disk.** The program is bigger than the
+Challenger's 31K (its 8K and the card's 24K), so three parts take turns in
+one 5.5K region at the top of memory, each read from the program's own tracks
+through the 610 (`ovlload.s`, the boot track's loader with a seek):
+
+| overlay | | |
+|---|---|---|
+| LISTS | `views.c`, `detail.c`, `wrap.c` | DAY, SCHEDULE and the event detail |
+| GRID | `grid.c` | WEEK and MONTH |
+| FORM | `compose.c`, `form.c`, `formui.c` | the form, settings, the calendar picker |
+
+Moving about a view and opening its events never touches the disk. A switch
+between DAY or SCHEDULE and WEEK or MONTH reads the other overlay while the
+listing is fetched anyway; `N`, `E` and `ESC` read FORM, and the view after
+them its own back again: 0.4 to 0.6 s each from an SD, the first read of
+each over TNFS longer (0.9-1.2 s at 100 ms there and back), then the card has
+the tracks. As on the NES and the ZX Spectrum the core does not know: the
+Makefile renames an overlaid core file's entry points (`-Dcompose_new=bk_...`)
+and `ovl.c` defines the real names as doors that read the overlay in.
+`tools/osi/xovl.py` fails the link on any reference into an overlay that is
+not through a door (or from one overlay into another), and
+`tools/osi/budget.py` reports each part's room. The resident part and the
+largest overlay each have about 400 bytes to spare; the variables below the
+program, at `$0200-$0FFF`, have a few. The disk is 39 of 40 tracks.
+
+cc65's C1P start-up puts the C stack right after the program, so the overlay
+region is above it, from `$6A00`; the stack is 512 bytes, of which every
+screen and a fetch use 180.
+
+**The screens.** 24x24 or 48x12 cells of the character ROM (chgsup2): a
+header, the view tabs, a rule, the list, and on 24 columns the selection
+spelled out under it; the month is six weeks of dates with a bar under each
+(beside it on 48) as long as the day is busy, in its first event's colour.
+Text is white on black, the only readable thing on a 630, which draws a
+cell's background as a dim copy of its colour. Colour goes on graphics:
+an event's chip is a whole cell in its colour (Tomato and Flamingo red,
+Tangerine and Banana yellow, Sage and Basil green, Peacock cyan, Blueberry and
+Lavender blue, Grape magenta, Graphite grey), an all-day event a bar of its
+colour where the time goes, the rules blue. The cursor is the 630's inverse;
+without a 630 it is an arrow, and the chips are the five shapes the H89 has
+(a diamond, a heart, a club, a ring, a checkerboard). The screen layer is
+`scr.s`, in 6502. Busy is said on the status row.
+
+**Keys.** cc65's `kbhit()` (the ROM's routine) only notes a new key on the
+call that first sees it and takes it on the next, so `osi_poll` calls it
+twice; it runs every millisecond of every wait, every 8 cells drawn, before
+each line of a listing is parsed (`plat.c`'s `idx_line`, in front of the
+core's) and while the overlay loader waits for the index. The longest the
+keyboard goes unread is about 35 ms, but for a track's sector streaming in
+during an overlay read (about 180 ms: the ACIA keeps one byte).
+
+**Characters.** cc65's osic1p target rewrites `|` `}` `~` in every literal for
+the character ROM, which has them at `$7D` `$7C` `$7F`. The wire is ASCII, so
+`gcal.h` keeps literals ASCII under `__OSIC1P__` (`#pragma charmap`), or
+`index.c`'s `~` (a recurring event) would never match; `scr.s` maps the three
+when it draws.
+
+**Quit.** `Q` sets the boot mode to CONFIG and restarts at the ROM's `D/C/W/M`
+prompt; the next `D` boots CONFIG on card firmware with fujinet-firmware #2839
+(a track-cache card otherwise boots this disk again).
+
 ## Testing
 
-`make -C tests` builds the portable core natively, seven times, and runs about
+`make -C tests` builds the portable core natively, nine times, and runs about
 280 assertions over the date arithmetic, the whole-token colour match, the
 listing parser's column derivation, the line splitter, the agenda builder, the
 wrap and sanitize helpers, the detail ingest and every one of the alarm firing
@@ -1024,7 +1117,9 @@ wrap meet; and `hosttestdos` the MS-DOS shape, the only one where the wrap
 width is a runtime variable — it drives the same buffer at 38 and then 78,
 which is the only coverage the `GC_RT_COLS` hook gets at all; and
 `hosttestnes` the NES's, the only one that reflows at 28 columns; and
-`hosttesth89` the H89's, the only one that wraps at 76.
+`hosttesth89` the H89's, the only one that wraps at 76; and `hosttestosi24`
+and `hosttestosi48` the Challenger 1P's, the narrowest wrap of all at 22 and
+the shortest detail buffer at 46.
 
 One assertion differs by shape rather than passing everywhere, and it is the
 honest kind: text the adapter already wrapped to 38 columns passes through
@@ -1221,6 +1316,35 @@ grant the run borrows. A live run needs the BoIP port the desktop app uses, so
 it cannot run while the app is open. `live.steps` only reads: it never creates
 or edits an event.
 
+`tools/osi-shot.sh` is the Challenger 1P's, in FujiNet Go OSI's own core (the
+emulated C1P, the card and the in-process FujiNet, real time) through
+`tools/osi/mkprobe.py`'s copy of its headless runner, built from the desktop
+app's `build-gnome` tree. It boots the disk from CONFIG and runs a steps file
+from `tools/osi/steps/`: press and hold keys, type, wait for text, peek and
+poke memory by symbol (`@name@`, from the map), take pictures. Canned runs go
+in `unshare -rn`, offline; `TNFS_RTT=N` serves the disk from a tnfsd in the
+namespace with N ms there and back.
+
+```sh
+defoogi make osic1p-dist "OSI_SHOT_FLAGS=-DGC_FAKE_DATA -DGC_SHOT"
+tools/osi/keep.sh shot                            # build/osic1p/shot.65d
+DISK=build/osic1p/shot.65d PREFS=2 tools/osi-shot.sh OUT tools/osi/steps/screens.steps
+TNFS_RTT=100 DISK=build/osic1p/shot.65d tools/osi-shot.sh OUT tools/osi/steps/ovlspeed.steps
+LIVE=1 FNCONFIG=~/path/to/fnconfig.ini tools/osi-shot.sh OUT tools/osi/steps/live.steps
+tools/osi/matrix.sh OUTROOT                       # every scenario, PREFS 0-3
+```
+
+`PREFS` is CONFIG's saved screen (0 24x24, 1 48x12, 2 and 3 the same in
+colour). `OUT/stdout.txt` has the screen as text at each `dump` and PASS or
+FAIL last; the pictures are beside it. `GC_SHOT` builds hold the splash and
+keep the rig's counters: the longest the keyboard went unread (`poll_gap`),
+the keys taken, the overlay reads and the last one's milliseconds, the time in
+FujiBus calls, and the C stack painted so `tools/osi/stack.py` can say how
+deep it went. `FNCONFIG` is a FujiNet `fnconfig.ini` with a Google grant and
+`[General] timezone`; a live run needs the desktop app's BoIP port, so it
+cannot run while the app is open. `live.steps` and the other live steps only
+read.
+
 ## Layout
 
 ```
@@ -1333,6 +1457,22 @@ src/h89/        Heathkit H89 backend (z88dk, CP/M; HDOS shares it)
   input.c       the H19's keys mapped, and the flush before each read
   timer.c       frame timing off the 2 ms tick
   sound.c       the H19's bell
+src/osic1p/     OSI Challenger 1P backend (cc65, the FujiNet card)
+  osi.h         the memory map, the pipe, the two layouts, the 630's colours
+  layout.h      where everything goes on each screen; glyphs and colours
+  gcal.cfg      the memory map: variables low, the program, the stack, the
+                overlay region
+  plat.c        TICK time, keys, the chime, quit; the poll before each line
+  portio.c      the card's pipe, the keyboard scanned while it waits
+  fujibus.c     FujiBus frames; fujisum.s their sum
+  scr.s         the screen: text, fields, fills, colour, in 6502
+  ui.c          chrome, chips, flat screens, busy, errors, the alarm banner
+  logo.c        the mark
+  ovl.c         the doors into the overlays; ovlload.s reads them off the disk
+  vshare.h      what views.c and grid.c both draw with
+  views.c       DAY, SCHEDULE, the event detail (LISTS)
+  grid.c        WEEK and MONTH (GRID)
+  formui.c      the form, settings, the calendar picker (FORM)
 src/zxspectrum/ ZX Spectrum 128 backend (z88dk, the FujiNet card)
   platform.h    geometry, the Google colours, styles, internal API
   plat.c        start-up and the 48K check, frames, the border, quit to CONFIG
@@ -1349,7 +1489,7 @@ src/zxspectrum/ ZX Spectrum 128 backend (z88dk, the FujiNet card)
   formui.c      the compose / edit form (page 4)
   input.c       the keyboard and a Kempston joystick
   sound.c       the chime, on the AY
-tests/          host-native tests, built at all seven screen shapes
+tests/          host-native tests, built at all nine screen shapes
 tools/          headless capture and decode, per platform
   nes-shot.sh   the NES in MAME: timed pad and keyboard presses, the screen
                 as text and a PNG (needs fn-nes pico/nes/emu grafted in)
@@ -1363,6 +1503,10 @@ tools/          headless capture and decode, per platform
                 screen text, attributes and pictures
   zx/           the probe and its build, the steps, the bank and memory
                 checkers, the 64-column font maker
+  osi-shot.sh   the Challenger 1P in FujiNet Go OSI's core: steps, screen
+                text, memory, pictures; offline, live or over a slow TNFS
+  osi/          the boot track and disk maker, the overlay and memory checkers,
+                the probe's build, the steps, the matrix, the stack reader
 mekkogx/        the cross-platform build template
 ```
 

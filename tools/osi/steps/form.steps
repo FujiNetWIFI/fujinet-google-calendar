@@ -1,0 +1,78 @@
+; The form on the canned calendar: left untouched it leaves without asking;
+; each of the form's own checks (date, time, an end without a start, no
+; title); a save; and ESC N throwing a draft away.
+wait "6 events" 60
+sleep 1
+type N
+wait "New event" 20
+key ESC 0.2
+wait "6 events" 20
+type N
+wait "New event" 20
+type Lunch
+type \r
+key "RUB OUT" 0.1
+key "RUB OUT" 0.1
+key "RUB OUT" 0.1
+key "RUB OUT" 0.1
+key "RUB OUT" 0.1
+key "RUB OUT" 0.1
+key "RUB OUT" 0.1
+key "RUB OUT" 0.1
+key "RUB OUT" 0.1
+key "RUB OUT" 0.1
+type 2026-13-40
+key ESC 0.2
+wait "Save it?" 10
+type Y
+wait "Date is YYYY-MM-DD" 10
+shot @/form-baddate.ppm
+key "RUB OUT" 0.1
+key "RUB OUT" 0.1
+key "RUB OUT" 0.1
+key "RUB OUT" 0.1
+key "RUB OUT" 0.1
+type 08-30
+type \r
+type 25:00
+key ESC 0.2
+wait "Save it?" 10
+type Y
+wait "Times are HH:MM" 10
+key "RUB OUT" 0.1
+key "RUB OUT" 0.1
+key "RUB OUT" 0.1
+key "RUB OUT" 0.1
+key "RUB OUT" 0.1
+type 12:00
+type \r
+type 13:00
+key ESC 0.2
+wait "Save it?" 10
+shot @/form-ask.ppm
+type Y
+wait "6 events" 30
+; an end time with no start
+type N
+wait "New event" 20
+type Tea
+type \r\r\r
+type 10:00
+key ESC 0.2
+wait "Save it?" 10
+type Y
+wait "An end needs a start" 10
+; no title (the check above went back to Start: the title is five fields on)
+type \r\r\r\r\r
+key "RUB OUT" 0.1
+key "RUB OUT" 0.1
+key "RUB OUT" 0.1
+key ESC 0.2
+wait "Save it?" 10
+type Y
+wait "A title is needed" 10
+shot @/form-notitle.ppm
+key ESC 0.2
+wait "Save it?" 10
+type N
+wait "6 events" 20

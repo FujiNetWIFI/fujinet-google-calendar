@@ -7,6 +7,7 @@ PLATFORMS += msdos
 PLATFORMS += nes
 PLATFORMS += h89-cpm
 PLATFORMS += zxspectrum
+PLATFORMS += osic1p
 
 # This list is the backends that exist in src/, not the platforms mekkogx can
 # target. SRC_DIRS globs src/%PLATFORM% with $(wildcard), so a platform with no
@@ -678,6 +679,118 @@ zx-fnlib:
 	mkdir -p $(FNLIB_ZX_SRC)
 	git -C $(FNLIB_ZX) archive $(FNLIB_ZX_REV) | tar -x -C $(FNLIB_ZX_SRC)
 	git -C $(FNLIB_ZX) rev-parse --short $(FNLIB_ZX_REV) > $(FNLIB_ZX_SRC)/VERSION
+
+# ---- OSI Challenger 1P ------------------------------------------------------
+# The Challenger 1P (Superboard II) with the FujiNet card: cc65, 0.98 MHz, a
+# 24x24 or 48x12 screen of the character ROM's glyphs (CONFIG's choice), the
+# 630 board's colour when there is one. One source, two programs: OSI_LAYOUT
+# is the screen a build draws for, and `make osic1p-dist` builds both and
+# puts them on one .65d disk with a boot track that loads CONFIG's
+# (tools/osi/). RAM is the C1P's 8K and the card's 24K: the program loads
+# at $1000 and its variables go below it, $0200-$0FFF (src/osic1p/gcal.cfg).
+#
+# fujinet-lib's osic1p target is on the fork's osic1p-dev branch and in no
+# release. `make osi-fnlib` copies FNLIB_OSI_REV of a fujinet-lib checkout
+# into _cache/, where defoogi can see it, and the platform pass builds it
+# there with the cc65 that links the program, as the ZX Spectrum's does:
+#
+#   make osi-fnlib
+#   defoogi make osic1p-dist
+FNLIB_OSI ?= $(HOME)/Workspace/fujinet-lib
+FNLIB_OSI_REV ?= 31ccfb9
+FNLIB_OSI_SRC = _cache/fujinet-lib-osi
+OSI_LAYOUT ?= 24
+
+ifeq ($(PLATFORM),osic1p)
+  FUJINET_LIB := __UNDEFINED__
+  FNLIB_OSI_LIB = $(FNLIB_OSI_SRC)/r2r/osic1p/fujinet.osic1p.lib
+  EXTRA_INCLUDE += $(FNLIB_OSI_SRC)/include
+  LIBS += $(FNLIB_OSI_LIB)
+  EXECUTABLE_EXTRA_DEPS += $(FNLIB_OSI_LIB) src/osic1p/gcal.cfg
+
+$(patsubst %.c,build/$(PRODUCT)/osic1p/%.o,$(wildcard src/*.c src/osic1p/*.c)): | $(FNLIB_OSI_LIB)
+
+$(FNLIB_OSI_LIB):
+	@[ -d $(FNLIB_OSI_SRC)/bus/osic1p ] || { echo "No $(FNLIB_OSI_SRC): run 'make osi-fnlib' on the host first" >&2; exit 1; }
+	MAKEFLAGS= $(MAKE) -C $(FNLIB_OSI_SRC) osic1p/r2r
+endif
+
+CFLAGS_EXTRA_OSIC1P  = -Os -DOSI_LAYOUT=$(OSI_LAYOUT)
+CFLAGS_EXTRA_OSIC1P += -DMAX_EVENTS=32 -DTITLE_LEN=36 -DDET_REFLOW -DDET_LINE_CAP=256
+CFLAGS_EXTRA_OSIC1P += -DGC_RXBUF=128 -DLINE_CAP=100
+CFLAGS_EXTRA_OSIC1P += -DGC_FORM_OVERLAY -DGC_CALS_OVERLAY
+ifeq ($(OSI_LAYOUT),48)
+CFLAGS_EXTRA_OSIC1P += -DLIST_ROWS=8 -DPICK_ROWS=8 -DDET_WIN=7 -DDET_COLS=46 -DDET_ROWS=16
+else
+CFLAGS_EXTRA_OSIC1P += -DLIST_ROWS=16 -DPICK_ROWS=16 -DDET_WIN=17 -DDET_COLS=22 -DDET_ROWS=32
+endif
+
+# tools/osi-shot.sh appends -DGC_FAKE_DATA / -DGC_SHOT through here.
+CFLAGS_EXTRA_OSIC1P += $(OSI_SHOT_FLAGS)
+
+ASFLAGS_EXTRA_OSIC1P = --asm-define OSI_LAYOUT=$(OSI_LAYOUT)
+LDFLAGS_EXTRA_OSIC1P = -C src/osic1p/gcal.cfg --start-addr 0x1000 -m r2r/osic1p/gcal-$(OSI_LAYOUT).map $(OSI_LDX)
+
+# The variables below the program (LOWBSS, $0200-$0FFF).
+OSIOBJ = build/$(PRODUCT)/osic1p/src
+$(OSIOBJ)/model.o $(OSIOBJ)/detail.o $(OSIOBJ)/net.o $(OSIOBJ)/main.o \
+  $(OSIOBJ)/osic1p/views.o $(OSIOBJ)/osic1p/grid.o: CFLAGS += --bss-name LOWBSS
+
+# The three overlays, which take turns in one region at the top of memory
+# (src/osic1p/gcal.cfg) and are read off the disk when wanted: OVL1 (LISTS)
+# DAY, SCHEDULE and the event detail, OVL2 (FORM) the form, settings and
+# the calendar picker, OVL3 (GRID) WEEK and MONTH. A core file in one is
+# compiled with its entry points renamed and src/osic1p/ovl.c defines the
+# real names as doors that read it in, so the portable core never knows
+# (the NES and ZX ports' way). After the link tools/osi/xovl.py fails the
+# build on any reference into an overlay that doesn't come through a door,
+# and tools/osi/budget.py on a part that has outgrown its room.
+OSI_OVL1 = $(OSIOBJ)/detail.o $(OSIOBJ)/wrap.o $(OSIOBJ)/osic1p/views.o
+OSI_OVL2 = $(OSIOBJ)/compose.o $(OSIOBJ)/form.o $(OSIOBJ)/osic1p/formui.o
+OSI_OVL3 = $(OSIOBJ)/osic1p/grid.o
+$(OSI_OVL1): CFLAGS += --code-name LISTS --rodata-name LISTS
+$(OSI_OVL2): CFLAGS += --code-name FORM --rodata-name FORM
+$(OSI_OVL3): CFLAGS += --code-name GRID --rodata-name GRID
+$(OSIOBJ)/detail.o: CFLAGS += -Ddetail_reset=bk_detail_reset -Ddetail_ingest=bk_detail_ingest \
+  -Ddetail_finish=bk_detail_finish
+$(OSIOBJ)/compose.o: CFLAGS += -Dcompose_new=bk_compose_new -Dcompose_edit=bk_compose_edit
+
+# A listing's lines are parsed as each network read brings them, with no
+# look at the keyboard between: a whole read's worth was ~90 ms, longer than a
+# tap. src/osic1p/plat.c's idx_line scans the keyboard, then parses the line.
+$(OSIOBJ)/index.o: CFLAGS += -Didx_line=core_idx_line
+
+# No reference into an overlay but through a door, and every part inside its
+# room (both print what they found).
+osic1p/executable-post::
+	python3 tools/osi/xovl.py $(OSIOBJ) r2r/osic1p/gcal-$(OSI_LAYOUT).map
+	python3 tools/osi/budget.py r2r/osic1p/gcal-$(OSI_LAYOUT).map
+
+# Both layouts, each with its overlays, and the boot track on one disk:
+# r2r/osic1p/gcal.65d. Each layout is built from nothing (the objects don't
+# know OSI_LAYOUT) and kept in build/osic1p/24 or 48 with its map.
+OSI_DIST = build/osic1p
+.PHONY: osic1p-dist
+osic1p-dist:
+	for layout in 24 48; do \
+	  rm -rf build/$(PRODUCT)/osic1p r2r/osic1p/gcal.bin*; \
+	  $(MAKE) osic1p OSI_LAYOUT=$$layout || exit 1; \
+	  rm -rf $(OSI_DIST)/$$layout; mkdir -p $(OSI_DIST)/$$layout; \
+	  cp r2r/osic1p/gcal.bin r2r/osic1p/gcal.bin.1 r2r/osic1p/gcal.bin.2 \
+	     r2r/osic1p/gcal.bin.3 r2r/osic1p/gcal-$$layout.map $(OSI_DIST)/$$layout/; \
+	done
+	ca65 -o $(OSI_DIST)/boot.o tools/osi/boot.s
+	ld65 -C tools/osi/boot.cfg -S 0x0E00 -o $(OSI_DIST)/boot.bin $(OSI_DIST)/boot.o
+	python3 tools/osi/mkdisk.py $(OSI_DIST)/boot.bin $(OSI_DIST)/24 $(OSI_DIST)/48 \
+	  r2r/osic1p/gcal.65d
+
+# The Challenger 1P's fujinet-lib, copied where defoogi can see it (see above).
+.PHONY: osi-fnlib
+osi-fnlib:
+	rm -rf $(FNLIB_OSI_SRC)
+	mkdir -p $(FNLIB_OSI_SRC)
+	git -C $(FNLIB_OSI) archive $(FNLIB_OSI_REV) | tar -x -C $(FNLIB_OSI_SRC)
+	git -C $(FNLIB_OSI) rev-parse --short $(FNLIB_OSI_REV) > $(FNLIB_OSI_SRC)/VERSION
 
 # HIRESTXT_LIB can be
 # - a version number such as 0.5.0.2

@@ -10,7 +10,8 @@
 # covered at all, since it compiles out entirely without DET_REFLOW --
 # hosttest32 the CoCo's, hosttestadam the Adam's, and hosttestdos the
 # MS-DOS one, the only shape where the wrap width is a runtime variable, and
-# hosttestnes the NES's, and hosttesth89 the H89's.
+# hosttestnes the NES's, and hosttesth89 the H89's, and hosttestosi24 and
+# hosttestosi48 the Challenger 1P's two screens.
 
 CC      ?= cc
 CFLAGS  ?= -O1 -g -Wall -Wextra -Wno-unused-parameter
@@ -66,6 +67,15 @@ CFLAGSH89 = -DTITLE_LEN=50 -DDET_COLS=76 -DDET_ROWS=32 -DDET_LINE_CAP=256 \
             -DDET_REFLOW -DGC_KEEP_CAT -DFRM_LOC_MAX=50 -DFRM_DESC_MAX=160 \
             -DGC_FORM_OVERLAY -DGC_CALS_OVERLAY -DGC_RXBUF=256
 
+# Keep in step with CFLAGS_EXTRA_OSIC1P. The narrowest wrap of all (22
+# columns, the 24x24 screen's detail) and the widest at 46 with the
+# shortest detail buffer (16 rows, just over the picker's 720 bytes), both
+# reflowed, with 32 events and the receive buffer quartered.
+CFLAGSOSI = -DMAX_EVENTS=32 -DTITLE_LEN=36 -DDET_REFLOW -DDET_LINE_CAP=256 \
+            -DGC_RXBUF=128 -DLINE_CAP=100 -DGC_FORM_OVERLAY -DGC_CALS_OVERLAY
+CFLAGSOSI24 = $(CFLAGSOSI) -DDET_COLS=22 -DDET_ROWS=32
+CFLAGSOSI48 = $(CFLAGSOSI) -DDET_COLS=46 -DDET_ROWS=16
+
 SRC = hosttest.c \
       ../src/wrap.c \
       ../src/sanitize.c \
@@ -80,7 +90,7 @@ SRC = hosttest.c \
       ../src/model.c
 
 all: hosttest hosttest80 hosttest32 hosttestadam hosttestdos hosttestnes \
-     hosttesth89
+     hosttesth89 hosttestosi24 hosttestosi48
 	./hosttest
 	./hosttest80
 	./hosttest32
@@ -88,6 +98,8 @@ all: hosttest hosttest80 hosttest32 hosttestadam hosttestdos hosttestnes \
 	./hosttestdos
 	./hosttestnes
 	./hosttesth89
+	./hosttestosi24
+	./hosttestosi48
 
 hosttest: $(SRC) ../src/gcal.h
 	$(CC) $(CFLAGS) $(CFLAGSATARI) -o $@ $(SRC)
@@ -110,8 +122,14 @@ hosttestnes: $(SRC) ../src/gcal.h
 hosttesth89: $(SRC) ../src/gcal.h
 	$(CC) $(CFLAGS) $(CFLAGSH89) -o $@ $(SRC)
 
+hosttestosi24: $(SRC) ../src/gcal.h
+	$(CC) $(CFLAGS) $(CFLAGSOSI24) -o $@ $(SRC)
+
+hosttestosi48: $(SRC) ../src/gcal.h
+	$(CC) $(CFLAGS) $(CFLAGSOSI48) -o $@ $(SRC)
+
 clean:
 	rm -f hosttest hosttest80 hosttest32 hosttestadam hosttestdos hosttestnes \
-	      hosttesth89
+	      hosttesth89 hosttestosi24 hosttestosi48
 
 .PHONY: all clean

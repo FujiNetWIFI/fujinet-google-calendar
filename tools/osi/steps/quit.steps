@@ -1,0 +1,8 @@
+; Q: the boot mode set to CONFIG, then the ROM's restart and its D/C/W/M
+; prompt (with fw #2839 the card's next D boots CONFIG; the desktop's pin
+; predates it, so this stops at the prompt).
+wait "events" 60
+sleep 1
+type Q
+wait "D/C/W/M" 15
+dump

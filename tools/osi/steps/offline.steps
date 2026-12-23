@@ -1,0 +1,6 @@
+; No network (a real build in the rig's namespace): the clock read works
+; (the FujiNet's own), the first fetch fails: the error screen.
+wait "error" 120
+sleep 1
+dump
+shot @/16-error.ppm

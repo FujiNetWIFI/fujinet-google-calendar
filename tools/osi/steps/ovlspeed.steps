@@ -1,0 +1,28 @@
+; Overlay reads (GC_SHOT build: ovl.c's ovl_ms, the last read's ms, and
+; ovl_loads): day (LISTS) -> week (GRID) -> month (GRID) -> new event (FORM)
+; -> day (LISTS) -> week again (GRID).
+wait "6 events" 120
+sleep 2
+peek @_ovl_ms@ 2
+type 2
+wait "Fri: 1 event" 60
+sleep 1
+peek @_ovl_ms@ 2
+type 3
+wait "August 2026" 60
+type N
+wait "New event" 60
+sleep 1
+peek @_ovl_ms@ 2
+key ESC 0.2
+wait "events" 60
+sleep 1
+type 1
+wait "6 events" 60
+sleep 1
+peek @_ovl_ms@ 2
+type 2
+wait "Fri: 1 event" 60
+sleep 1
+peek @_ovl_ms@ 2
+peek @_ovl_loads@ 1

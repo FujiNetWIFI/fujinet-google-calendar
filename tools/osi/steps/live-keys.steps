@@ -1,0 +1,38 @@
+; LIVE: settings are kept in the FujiNet's appkey (nothing reaches Google):
+; the reminder lead raised to 12 minutes, the machine restarted, booted
+; again, and settings show 12.
+wait "Looking for" 30
+wait "event" 120
+sleep 2
+key ESC 0.2
+wait "10 minutes before" 30
+type ..
+wait "12 minutes before" 10
+key ESC 0.2
+sleep 4
+restart
+wait "HOST SLOTS" 60
+sleep 1
+type \r
+wait "GCAL.65D" 30
+sleep 1
+type D
+sleep 1
+type D
+sleep 1
+type \r
+wait "RET R/O W R/W" 20
+sleep 1
+type \r
+wait "ESC BACK TO THE HOSTS" 20
+sleep 1
+key ESC 0.3
+wait "HOST SLOTS" 20
+sleep 1
+key ESC 0.3
+wait "Looking for" 30
+wait "event" 120
+sleep 2
+key ESC 0.2
+wait "12 minutes before" 30
+dump

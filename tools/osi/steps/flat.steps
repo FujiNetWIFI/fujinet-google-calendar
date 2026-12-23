@@ -1,0 +1,14 @@
+; The splash (a GC_SHOT build holds it 3 s), then the reminder: the clock
+; moved to 15:52, eight minutes before the canned 16:00 event, inside the
+; default ten-minute lead (tools/zx/steps/alarm.steps').
+wait "Looking for" 30
+shot @/00-splash.ppm
+wait "events" 60
+sleep 1
+poke @_clk_mi@ 34
+poke @_clk_h@ 0F
+wait "At 16:00" 90
+shot @/14-alarm.ppm
+sleep 0.6
+shot @/15-alarm2.ppm
+dump

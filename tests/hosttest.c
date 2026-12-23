@@ -1037,10 +1037,15 @@ static void test_detail(void)
     eq_int("80-col splits", gc_det_rows, 3);
     eq_str("80-col split row0", gc_det[0], "aaaa bbbb cccc dddd eeee ffff");
     eq_str("80-col split row2", gc_det[2], "mmmm nnnn oooo pppp");
-#else
+#elif DET_COLS >= 24
     eq_int("80-col splits", gc_det_rows, 4);
     eq_str("80-col split row0", gc_det[0], "aaaa bbbb cccc dddd eeee");
     eq_str("80-col split row3", gc_det[3], "pppp");
+#else
+    /* The Challenger 1P's 22: four words a row. */
+    eq_int("80-col splits", gc_det_rows, 4);
+    eq_str("80-col split row0", gc_det[0], "aaaa bbbb cccc dddd");
+    eq_str("80-col split row3", gc_det[3], "mmmm nnnn oooo pppp");
 #endif
 
     /* CRLF must not produce a blank row between every line. */
@@ -1134,8 +1139,15 @@ static void test_detail_reflow(void)
        six the four wire lines would re-wrap into one by one. */
 #if DET_COLS >= 60
     eq_int("38-col paragraph rows", gc_det_rows, 2);
-#else
+#elif DET_COLS >= 40
+    /* The Challenger 1P's 46 */
+    eq_int("38-col paragraph rows", gc_det_rows, 3);
+#elif DET_COLS >= 24
     eq_int("38-col paragraph rows", gc_det_rows, 5);
+#else
+    /* The Challenger 1P's 22: six rows, where the four wire lines re-wrapped
+       one by one would take eight. */
+    eq_int("38-col paragraph rows", gc_det_rows, 6);
 #endif
 
     /* A blank line ends the paragraph and survives as a blank row, or two
@@ -1153,13 +1165,20 @@ static void test_detail_reflow(void)
            "Round the table, two minutes each. Bring the roadmap.");
     eq_str("blank row kept", gc_det[1], "");
     eq_str("para two", gc_det[2], "Dial-in is the usual bridge.");
-#else
+#elif DET_COLS >= 28
     /* Narrower than the paragraph: it takes two rows, then the blank. */
     eq_int("blank splits into four rows", gc_det_rows, 4);
     eq_str("para one", joined(0, 1),
            "Round the table, two minutes each. Bring the roadmap.");
     eq_str("blank row kept", gc_det[2], "");
     eq_str("para two", gc_det[3], "Dial-in is the usual bridge.");
+#else
+    /* The Challenger 1P's 22: three rows, the blank, then two. */
+    eq_int("blank splits into six rows", gc_det_rows, 6);
+    eq_str("para one", joined(0, 2),
+           "Round the table, two minutes each. Bring the roadmap.");
+    eq_str("blank row kept", gc_det[3], "");
+    eq_str("para two", joined(4, 5), "Dial-in is the usual bridge.");
 #endif
 
     /*
@@ -1179,7 +1198,7 @@ static void test_detail_reflow(void)
     eq_str("category alone", gc_det[1],
            "Category: Personal Projects And Errands");
     eq_str("where alone", gc_det[2], "Where: Room 3, second floor");
-#else
+#elif DET_COLS >= 27
     /* The category line is wider than the screen and wraps, but on its own:
        Where still starts a row. */
     eq_int("header rows", gc_det_rows, 4);
@@ -1187,6 +1206,13 @@ static void test_detail_reflow(void)
     eq_str("category alone", joined(1, 2),
            "Category: Personal Projects And Errands");
     eq_str("where alone", gc_det[3], "Where: Room 3, second floor");
+#else
+    /* The Challenger 1P's 22: Where wraps too, still on its own rows. */
+    eq_int("header rows", gc_det_rows, 5);
+    eq_str("repeats alone", gc_det[0], "Repeats");
+    eq_str("category alone", joined(1, 2),
+           "Category: Personal Projects And Errands");
+    eq_str("where alone", joined(3, 4), "Where: Room 3, second floor");
 #endif
 
     /* Nothing is joined until a line long enough to estimate the adapter's

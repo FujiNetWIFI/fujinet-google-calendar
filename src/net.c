@@ -30,12 +30,12 @@
 
 #include "gcal.h"
 
-#ifdef __SPECTRUM__
+#if defined(__SPECTRUM__) || defined(__OSIC1P__)
 /*
- * fujinet-lib 5.x, the only one with a ZX Spectrum bus, has neither
- * fn_device_error nor fn_default_timeout. The raw device code is recovered
- * with a status query instead (open_error() below), and the card's bus
- * waits out a slow open on its own budget.
+ * fujinet-lib 5.x, the only one with a ZX Spectrum or a Challenger 1P bus,
+ * has neither fn_device_error nor fn_default_timeout. The raw device code is
+ * recovered with a status query instead (open_error() below), and the card's
+ * bus waits out a slow open on its own budget.
  */
 #define fn_device_error 0
 static unsigned char zx_timeout_unused;
@@ -174,7 +174,8 @@ static unsigned char open_error(void)
        the failure path issues another SIO command and overwrites it. */
     gc_dev_ecode = fn_device_error;
 
-#if defined(__MSDOS__) || defined(__NES__) || defined(__H89__) || defined(__SPECTRUM__)
+#if defined(__MSDOS__) || defined(__NES__) || defined(__H89__) || defined(__SPECTRUM__) || \
+    defined(__OSIC1P__)
     {
         unsigned char dev  = gc_dev_ecode;
         unsigned char code = probe();

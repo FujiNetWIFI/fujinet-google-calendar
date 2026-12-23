@@ -1,0 +1,44 @@
+; LIVE, and it WRITES to your Google Calendar: a new event "c1p" today from
+; 23:00 to 23:30 in the primary calendar, then that event's title edited to
+; "c1p-edited" (one write, the title only). Delete it afterwards.
+; Run on 24x24 (PREFS 0 or 2): the edit only goes ahead once the panel under
+; the list shows the "c1p" just made is the one selected.
+wait "Looking for" 30
+wait "event" 120
+sleep 2
+type N
+wait "New event" 60
+; SHIFT LOCK up: lower case
+key "SHIFT LOCK" 0.2
+sleep 1
+type c1p
+key "SHIFT LOCK" 0.2
+sleep 1
+type \r
+type \r
+type 23:00
+type \r
+type 23:30
+key ESC 0.2
+wait "Save it?" 10
+type Y
+sleep 20
+type DDDDDDDDDDDDDDDD
+sleep 3
+must "23:00-23:30: c1p"
+dump
+shot @/created.ppm
+type E
+wait "Edit event" 60
+key "SHIFT LOCK" 0.2
+sleep 1
+type -edited
+key "SHIFT LOCK" 0.2
+sleep 1
+key ESC 0.2
+wait "Save it?" 10
+type Y
+sleep 20
+must "c1p-edited"
+dump
+shot @/edited.ppm
